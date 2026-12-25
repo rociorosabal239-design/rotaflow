@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="RotaFlow: crea y optimiza rutas de entrega en Brasil a partir de capturas de pantalla, con memoria de días y horarios pico de tráfico." />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="RotaFlow" />
+  <title>RotaFlow — Rutas de Entrega desde Capturas con Memoria de Tráfico</title>
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./assets/favicon.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/icon-192.png" alt="RotaFlow" class="brand-logo" />
+        <div class="brand-text">
+          <h1>RotaFlow</h1>
+          <span class="brand-sub">Brasil · Rutas &amp; Tráfico</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-traffic-shortcut" class="schedule-pill" type="button" title="Cambiar día y hora de salida">
+          <span class="traffic-dot" id="header-traffic-dot"></span>
+          <span id="header-schedule-text">Vie · 17:30</span>
+          <span class="pill-mult mono" id="header-traffic-mult">1.8×</span>
+        </button>
+
+        <button id="btn-install-pwa" class="icon-btn hidden" type="button" title="Instalar app en el dispositivo" aria-label="Instalar app">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+
+        <button id="btn-theme-toggle" class="icon-btn" type="button" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN SPLIT WORKSPACE -->
+    <main class="workspace" data-mobile-view="orders">
+      <!-- SIDEBAR PANEL -->
+      <aside class="sidebar" id="sidebar">
+        <nav class="panel-tabs" role="tablist" aria-label="Secciones">
+          <button class="tab-btn active" role="tab" data-tab="orders" aria-selected="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span>Pedidos</span>
+            <span class="tab-count mono" id="badge-orders-count">0</span>
+          </button>
+          <button class="tab-btn" role="tab" data-tab="route" aria-selected="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+            <span>Ruta</span>
+          </button>
+          <button class="tab-btn" role="tab" data-tab="traffic" aria-selected="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span>Tráfico</span>
+          </button>
+          <button class="tab-btn" role="tab" data-tab="settings" aria-selected="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Ajustes</span>
+          </button>
+        </nav>
+
+        <!-- TAB 1: ORDERS & SCREENSHOT OCR -->
+        <section id="panel-orders" class="tab-panel active" role="tabpanel">
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Leer capturas de entrega</h2>
+              <span class="engine-chip" id="ocr-engine-chip">OCR Local</span>
+            </div>
+
+            <div class="dropzone" id="image-dropzone" tabindex="0" role="button" aria-label="Subir o pegar capturas de pantalla">
+              <input id="file-input" type="file" accept="image/*" multiple hidden />
+              <input id="camera-input" type="file" accept="image/*" capture="environment" hidden />
+              <div class="dropzone-icon">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <p class="dropzone-title">Arrastra capturas, haz clic o pega <kbd>Ctrl+V</kbd></p>
+              <p class="dropzone-sub">Detecta Rua, Av., Al., CEP y números automáticamente (por+spa)</p>
+              <div class="dropzone-btns">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-choose-files">Elegir imágenes</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-take-photo">Tomar foto</button>
+              </div>
+            </div>
+
+            <!-- OCR Progress -->
+            <div id="ocr-progress-card" class="ocr-progress hidden">
+              <div class="ocr-progress-top">
+                <span id="ocr-status-label">Procesando imagen...</span>
+                <span class="mono" id="ocr-progress-pct">0%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="ocr-progress-bar"></div>
+              </div>
+              <p class="ocr-progress-meta" id="ocr-status-detail"></p>
+            </div>
+
+            <!-- OCR Detected Candidates Review -->
+            <div id="ocr-review-box" class="review-box hidden">
+              <div class="section-head">
+                <h3>Direcciones detectadas (<span id="ocr-review-count">0</span>)</h3>
+                <button type="button" class="link-btn" id="btn-discard-ocr">Descartar</button>
+              </div>
+              <div id="ocr-thumbnails" class="thumb-strip"></div>
+              <div id="ocr-candidates-list" class="candidate-list"></div>
+              <details class="raw-ocr-details">
+                <summary>Ver texto bruto leído por OCR</summary>
+                <textarea id="ocr-raw-text" rows="4" readonly></textarea>
+              </details>
+              <div class="row-actions">
+                <button type="button" class="btn btn-primary btn-block" id="btn-add-ocr-selected">Agregar seleccionadas y ubicar en mapa</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Agregar dirección manual o texto</h2>
+            </div>
+            <div class="input-group">
+              <textarea id="manual-address-input" rows="2" placeholder="Ej: Av. Paulista, 1578 - Bela Vista, São Paulo - CEP 01310-200&#10;(Puedes pegar varias líneas, una por pedido)"></textarea>
+              <div class="row-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-add-manual">Agregar y geolocalizar</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-load-demo">Cargar ejemplo SP</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Pedidos en lista (<span id="orders-total-label">0</span>)</h2>
+              <div class="head-inline-actions">
+                <button type="button" class="link-btn" id="btn-geocode-missing">Reubicar pendientes</button>
+                <button type="button" class="link-btn danger-text" id="btn-clear-orders">Limpiar</button>
+              </div>
+            </div>
+            <div id="orders-list" class="orders-list"></div>
+            <div id="orders-footer-cta" class="sticky-inline-cta hidden">
+              <button type="button" class="btn btn-primary btn-block" id="btn-go-optimize">
+                Ir a ruterizar pedidos →
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: ROUTE OPTIMIZATION & NAVIGATION -->
+        <section id="panel-route" class="tab-panel" role="tabpanel">
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Punto de partida</h2>
+              <div class="head-inline-actions">
+                <button type="button" class="link-btn" id="btn-gps-start" title="Usar mi ubicación GPS">Mi GPS</button>
+                <button type="button" class="link-btn" id="btn-pick-start" title="Elegir punto haciendo clic en el mapa">En mapa</button>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <input id="start-address-input" type="text" placeholder="Ej: Rua Augusta, 1000 - Consolação, São Paulo" autocomplete="off" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-geocode-start">Ubicar</button>
+            </div>
+            <div class="field-meta">
+              <span id="start-status-badge" class="status-pill muted">Sin ubicar</span>
+              <select id="start-depot-select" class="compact-select" aria-label="Bases guardadas">
+                <option value="">Bases frecuentes...</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Punto final de la ruta</h2>
+            </div>
+            <div class="mode-grid" role="radiogroup" aria-label="Modo de finalización">
+              <button type="button" class="mode-card active" data-mode="roundtrip" role="radio" aria-checked="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                <strong>Volver al inicio</strong>
+                <span>Inicio = Punto final</span>
+              </button>
+              <button type="button" class="mode-card" data-mode="open" role="radio" aria-checked="false">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                <strong>Final en ruta</strong>
+                <span>Termina en última entrega</span>
+              </button>
+              <button type="button" class="mode-card" data-mode="fixed_end" role="radio" aria-checked="false">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                <strong>Final específico</strong>
+                <span>Elegir otra dirección</span>
+              </button>
+            </div>
+
+            <div id="fixed-end-box" class="fixed-end-box hidden">
+              <div class="section-head">
+                <span class="field-label">Dirección de llegada</span>
+                <button type="button" class="link-btn" id="btn-pick-end">En mapa</button>
+              </div>
+              <div class="field-row">
+                <input id="end-address-input" type="text" placeholder="Ej: Av. Brigadeiro Faria Lima, 3477" />
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-geocode-end">Ubicar</button>
+              </div>
+              <div class="field-meta">
+                <span id="end-status-badge" class="status-pill muted">Sin ubicar</span>
+                <select id="end-depot-select" class="compact-select" aria-label="Bases finales guardadas">
+                  <option value="">Bases frecuentes...</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Día y horario de salida</h2>
+              <button type="button" class="link-btn" id="btn-set-now">Usar ahora</button>
+            </div>
+            <div class="schedule-controls">
+              <label class="field-col">
+                <span class="field-label">Día de semana</span>
+                <select id="route-day-select">
+                  <option value="1">Lunes</option>
+                  <option value="2">Martes</option>
+                  <option value="3">Miércoles</option>
+                  <option value="4">Jueves</option>
+                  <option value="5">Viernes</option>
+                  <option value="6">Sábado</option>
+                  <option value="0">Domingo</option>
+                </select>
+              </label>
+              <label class="field-col">
+                <span class="field-label">Salida</span>
+                <input id="route-time-input" type="time" value="17:30" />
+              </label>
+              <label class="field-col field-col-narrow">
+                <span class="field-label">Parada (min)</span>
+                <input id="service-minutes-input" type="number" min="0" max="60" value="4" />
+              </label>
+            </div>
+
+            <label class="toggle-row">
+              <input id="use-traffic-toggle" type="checkbox" checked />
+              <span>Optimizar evitando horarios y zonas pico guardados</span>
+            </label>
+
+            <div class="traffic-context-bar" id="route-traffic-context">
+              <span class="traffic-dot" id="route-traffic-dot"></span>
+              <span id="route-traffic-summary">Viernes 17:30 — Pico crítico (1.85×)</span>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-block btn-lg" id="btn-optimize-route">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              Optimizar ruta eficiente
+            </button>
+          </div>
+
+          <!-- OPTIMIZATION RESULTS -->
+          <div id="route-results-section" class="panel-section hidden">
+            <div class="section-head">
+              <h2>Resumen de ruta</h2>
+              <span id="routing-source-badge" class="status-pill ok">OSRM real</span>
+            </div>
+
+            <div class="metrics-strip">
+              <div class="metric-box">
+                <span class="metric-label">Distancia</span>
+                <strong class="metric-val mono" id="res-distance">-- km</strong>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Con tráfico</span>
+                <strong class="metric-val mono" id="res-duration-traffic">-- min</strong>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Fin aprox.</span>
+                <strong class="metric-val mono" id="res-finish-time">--:--</strong>
+              </div>
+            </div>
+
+            <p class="comparison-note" id="res-comparison-note"></p>
+
+            <div class="export-bar">
+              <div id="gmaps-links-container" class="gmaps-links"></div>
+              <div class="row-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-route">Copiar lista</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-share-route">Compartir</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-save-route-log">Guardar registro</button>
+              </div>
+            </div>
+
+            <div class="section-head sub-head">
+              <h3>Orden sugerido <span class="hint-inline">(puedes reordenar ↑↓)</span></h3>
+            </div>
+            <ol id="route-sequence-list" class="sequence-list"></ol>
+          </div>
+        </section>
+
+        <!-- TAB 3: TRAFFIC MEMORY & PEAK HOURS -->
+        <section id="panel-traffic" class="tab-panel" role="tabpanel">
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Mejor hora para salir</h2>
+              <select id="chart-day-select" class="compact-select" aria-label="Día del gráfico">
+                <option value="1">Lunes</option>
+                <option value="2">Martes</option>
+                <option value="3">Miércoles</option>
+                <option value="4">Jueves</option>
+                <option value="5">Viernes</option>
+                <option value="6">Sábado</option>
+                <option value="0">Domingo</option>
+              </select>
+            </div>
+            <p class="section-desc" id="best-window-summary">Calcula la duración estimada de tu ruta hora por hora. Haz clic en una barra para fijar esa salida.</p>
+            <div id="departure-chart" class="departure-chart"></div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Memoria semanal de tráfico (7×24)</h2>
+              <select id="traffic-preset-select" class="compact-select" aria-label="Cargar perfil">
+                <option value="">Aplicar perfil...</option>
+                <option value="sp">São Paulo (pico intenso)</option>
+                <option value="rio">Río de Janeiro</option>
+                <option value="medium">Ciudad media</option>
+                <option value="light">Fin de semana ligero</option>
+              </select>
+            </div>
+            <p class="section-desc">Elige un nivel y toca las celdas para guardar tus horarios pico. Se recuerda automáticamente en tu dispositivo.</p>
+
+            <div class="brush-bar" id="traffic-brush-bar">
+              <button type="button" class="brush-btn active" data-level="0"><span class="lvl-swatch lvl-0"></span>Fluido 1.0×</button>
+              <button type="button" class="brush-btn" data-level="1"><span class="lvl-swatch lvl-1"></span>Mod. 1.28×</button>
+              <button type="button" class="brush-btn" data-level="2"><span class="lvl-swatch lvl-2"></span>Denso 1.65×</button>
+              <button type="button" class="brush-btn" data-level="3"><span class="lvl-swatch lvl-3"></span>Pico 2.15×</button>
+            </div>
+
+            <div class="heatmap-wrap">
+              <div id="traffic-heatmap" class="heatmap-grid" aria-label="Mapa de calor semanal de tráfico"></div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Zonas y corredores pico</h2>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-zone-form">+ Nueva zona</button>
+            </div>
+            <form id="zone-form" class="zone-form hidden">
+              <input id="zone-name" type="text" placeholder="Nombre (ej: Marginal Tietê / Av. Rebouças)" required />
+              <div class="field-row">
+                <input id="zone-address" type="text" placeholder="Dirección o clic en mapa" />
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-pick-zone">En mapa</button>
+              </div>
+              <div class="schedule-controls">
+                <label class="field-col">
+                  <span class="field-label">Radio (km)</span>
+                  <input id="zone-radius" type="number" step="0.2" min="0.4" max="15" value="2.0" />
+                </label>
+                <label class="field-col">
+                  <span class="field-label">Desde</span>
+                  <input id="zone-start-hour" type="time" value="17:00" />
+                </label>
+                <label class="field-col">
+                  <span class="field-label">Hasta</span>
+                  <input id="zone-end-hour" type="time" value="20:00" />
+                </label>
+              </div>
+              <div class="days-chips" id="zone-days-chips">
+                <label><input type="checkbox" value="1" checked />L</label>
+                <label><input type="checkbox" value="2" checked />M</label>
+                <label><input type="checkbox" value="3" checked />X</label>
+                <label><input type="checkbox" value="4" checked />J</label>
+                <label><input type="checkbox" value="5" checked />V</label>
+                <label><input type="checkbox" value="6" />S</label>
+                <label><input type="checkbox" value="0" />D</label>
+              </div>
+              <div class="field-row">
+                <label class="field-label inline-label">Penalización:
+                  <select id="zone-mult">
+                    <option value="1.25">Moderada (+25%)</option>
+                    <option value="1.5" selected>Densa (+50%)</option>
+                    <option value="1.85">Crítica (+85%)</option>
+                  </select>
+                </label>
+                <button type="submit" class="btn btn-primary btn-sm">Guardar zona</button>
+              </div>
+            </form>
+            <div id="zones-list" class="zones-list"></div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Historial y aprendizaje</h2>
+              <button type="button" class="link-btn" id="btn-calibrate-traffic">Calibrar memoria</button>
+            </div>
+            <p class="section-desc">Al registrar tiempos reales de tus entregas, RotaFlow aprende los retrasos de cada día y hora.</p>
+            <div id="delivery-logs-list" class="logs-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: SETTINGS & HYBRID APIs -->
+        <section id="panel-settings" class="tab-panel" role="tabpanel">
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Contexto regional</h2>
+            </div>
+            <label class="field-col">
+              <span class="field-label">Ciudad / Estado por defecto (ayuda al geolocalizar)</span>
+              <input id="setting-default-city" type="text" placeholder="Ej: São Paulo, SP" />
+            </label>
+            <label class="field-col" style="margin-top: 10px;">
+              <span class="field-label">Velocidad urbana media sin tráfico (km/h)</span>
+              <input id="setting-avg-speed" type="number" min="15" max="70" value="32" />
+            </label>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Motor OCR (Lectura de capturas)</h2>
+            </div>
+            <label class="field-col">
+              <span class="field-label">Proveedor activo</span>
+              <select id="setting-ocr-provider">
+                <option value="tesseract">Local gratuito — Tesseract.js (por + spa)</option>
+                <option value="gemini">Gemini Vision API (requiere tu clave)</option>
+                <option value="openai">OpenAI Vision API (requiere tu clave)</option>
+              </select>
+            </label>
+
+            <div id="setting-gemini-wrap" class="api-key-box hidden">
+              <label class="field-col">
+                <span class="field-label">Clave API de Google Gemini</span>
+                <input id="setting-gemini-key" type="password" placeholder="AIza..." autocomplete="off" />
+              </label>
+              <span class="field-hint">Se guarda solo en tu navegador. Nunca se envía a servidores propios.</span>
+            </div>
+
+            <div id="setting-openai-wrap" class="api-key-box hidden">
+              <label class="field-col">
+                <span class="field-label">Clave API de OpenAI</span>
+                <input id="setting-openai-key" type="password" placeholder="sk-..." autocomplete="off" />
+              </label>
+              <span class="field-hint">Usa el modelo gpt-4o-mini para extraer direcciones en formato JSON.</span>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Mapas y rutas (Opcional)</h2>
+            </div>
+            <p class="section-desc">Por defecto usa OpenStreetMap + Nominatim + ViaCEP + OSRM (gratuitos y sin clave). Si deseas integrar Google Maps en el futuro, guarda tu clave aquí:</p>
+            <label class="field-col">
+              <span class="field-label">Clave API de Google Maps Platform (opcional)</span>
+              <input id="setting-gmaps-key" type="password" placeholder="AIza..." autocomplete="off" />
+            </label>
+            <span class="field-hint">Para navegación con tráfico en vivo sin coste, usa los botones directos a Google Maps y Waze en la pestaña Ruta.</span>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Bases y direcciones frecuentes</h2>
+            </div>
+            <div class="field-row">
+              <input id="new-depot-name" type="text" placeholder="Ej: Casa" style="max-width: 112px; flex-shrink: 0;" />
+              <input id="new-depot-address" type="text" placeholder="Dirección completa" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-save-depot">Guardar</button>
+            </div>
+            <div id="depots-list" class="depots-list"></div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>Respaldo de memoria y datos</h2>
+            </div>
+            <div class="row-actions wrap">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-backup">Exportar JSON</button>
+              <label class="btn btn-secondary btn-sm file-btn">
+                Importar JSON
+                <input id="import-backup-input" type="file" accept="application/json" hidden />
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm danger-text" id="btn-reset-all">Restablecer todo</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <button type="button" class="btn btn-primary btn-block" id="btn-save-settings">Guardar ajustes</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- INTERACTIVE MAP AREA -->
+      <section class="map-area" aria-label="Mapa interactivo de rutas">
+        <div id="map" class="map-canvas"></div>
+
+        <!-- Pick-on-map banner -->
+        <div id="map-pick-banner" class="map-pick-banner hidden">
+          <span id="map-pick-text">Toca en el mapa para elegir el punto de partida</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-pick">Cancelar</button>
+        </div>
+
+        <!-- Floating route overlay -->
+        <div id="map-route-hud" class="map-hud hidden">
+          <div class="hud-item">
+            <span class="hud-label">Modo</span>
+            <strong id="hud-mode">Volver al inicio</strong>
+          </div>
+          <div class="hud-divider"></div>
+          <div class="hud-item">
+            <span class="hud-label">Distancia</span>
+            <strong class="mono" id="hud-dist">-- km</strong>
+          </div>
+          <div class="hud-divider"></div>
+          <div class="hud-item">
+            <span class="hud-label">Tiempo est.</span>
+            <strong class="mono" id="hud-time">-- min</strong>
+          </div>
+        </div>
+
+        <!-- Map quick controls -->
+        <div class="map-controls">
+          <button type="button" class="map-ctrl-btn" id="btn-map-fit" title="Encuadrar ruta completa" aria-label="Encuadrar ruta">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </button>
+          <button type="button" class="map-ctrl-btn active" id="btn-map-zones" title="Mostrar/ocultar zonas pico" aria-label="Alternar zonas pico">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+          <button type="button" class="map-ctrl-btn" id="btn-map-gps" title="Centrar en mi ubicación" aria-label="Mi ubicación">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+          </button>
+        </div>
+
+        <!-- Legend -->
+        <div class="map-legend">
+          <span><i class="leg-dot lvl-0"></i>Fluido</span>
+          <span><i class="leg-dot lvl-1"></i>Mod.</span>
+          <span><i class="leg-dot lvl-2"></i>Denso</span>
+          <span><i class="leg-dot lvl-3"></i>Pico</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- MOBILE BOTTOM NAVIGATION -->
+    <nav class="mobile-nav" aria-label="Navegación principal móvil">
+      <button type="button" class="mnav-btn active" data-mobile="orders">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <span>Pedidos</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mobile="route">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+        <span>Ruta</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mobile="map">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+        <span>Mapa</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mobile="traffic">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Tráfico</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mobile="settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- SCRIPTS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin=""></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
